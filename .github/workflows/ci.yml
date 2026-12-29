@@ -494,9 +494,9 @@ jobs:
     name: xdelta 1.1 and anypatch exchange every boundary patch
     runs-on: ubuntu-26.04
     env:
-      XDELTA1_COMMIT: 346b70280c8234a327a761e52610355628427341
-      XDELTA1_SHA256: a0e043e60c7c7b002c0b628748eea82e877a5d429de1044a2213464d1dd24bac
-      XDELTA1_SNAPSHOT: https://git.tizen.org/cgit/platform/upstream/xdelta1/snapshot
+      XDELTA1_VERSION: 1.1.4
+      XDELTA1_SHA256: 345503b60432812840991ea1d79cb10db5f34bfaba9499bd0e7d5c57ac5d5c6d
+      XDELTA1_DOWNLOADS: https://storage.googleapis.com/google-code-archive-downloads/v2/code.google.com/xdelta
     steps:
       - uses: actions/checkout@v7
 
@@ -509,7 +509,7 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y -qq libglib2.0-dev zlib1g-dev
           cd "$RUNNER_TEMP"
-          curl -sfL -o xdelta1.tar.gz "$XDELTA1_SNAPSHOT/xdelta1-$XDELTA1_COMMIT.tar.gz"
+          curl -fsSL -o xdelta1.tar.gz "$XDELTA1_DOWNLOADS/xdelta-$XDELTA1_VERSION.tar.gz"
           echo "$XDELTA1_SHA256  xdelta1.tar.gz" | sha256sum -c -
           mkdir -p bin config xdelta1
           tar -xzf xdelta1.tar.gz -C xdelta1 --strip-components=1
@@ -521,8 +521,12 @@ jobs:
             echo '#define PACKAGE "xdelta"'
           } > config/config.h
           cd xdelta1
+          sed -i '/^\/\* Missing glib stuff/,/g_queue_peek_front$/d' libedsio/edsio.h
+          sed -i '/^GQueue \*$/,$d' libedsio/edsio.c
           # shellcheck disable=SC2046
-          cc -O1 -w -std=gnu89 -DHAVE_CONFIG_H -I"$RUNNER_TEMP/config" -I. -Ilibedsio \
+          cc -O1 -w -std=gnu89 -DHAVE_CONFIG_H -Dg_queue_get_size=g_queue_get_length \
+            -Dg_queue_push=g_queue_push_tail -Dg_queue_pop=g_queue_pop_head \
+            -I"$RUNNER_TEMP/config" -I. -Ilibedsio \
             $(pkg-config --cflags glib-2.0) -o "$RUNNER_TEMP/bin/xdelta1" \
             xdmain.c xdelta.c xdapply.c xd_edsio.c getopt.c getopt1.c \
             libedsio/{base64,default,edsio,edsio_edsio,fh,generic,library}.c \
